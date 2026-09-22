@@ -2,7 +2,7 @@ const eSpawns = document.querySelectorAll('.eSpawn')
 const enemySpeeds = [.3,.4,.5,.6,.9,1,7]
 // const enemySpeeds = [7] // debugging purposes
 const speedLineWarning = 7
-var enemySpawnTime = 3000;
+var enemySpawnTime = 1000;
 //spawning ovelflow in css
 //[.3,.4,.5,.6,.9,1,5]
 
@@ -49,18 +49,44 @@ const moveEnemy = (e,w,ypos) =>{ //e = enemy element, w = spawnBase
         break;
     }
     const enemy = new Enemy(0,ypos,enemyVelo);
-    
+
+    // Cache the game container bounds once for off-screen checks
+    const containerRect = gameContainer.getBoundingClientRect();
+    // Enemies start inside off-screen .eSpawn divs (left:-100% / right:-100%),
+    // so we must wait until they cross into the visible area before despawning.
+    var hasEnteredScreen = false;
+
     var enemyMove = setInterval(()=>{
-        var enemyRect = e.getBoundingClientRect()
         if(!isGameStart){
             clearInterval(enemyMove)
+            e.remove()
             return
         }
-        var enemyRect = e.getBoundingClientRect()
-        var mcComRect = mainCharBase.getBoundingClientRect();
+
         enemy.x += enemy.velo;
         e.style.left = enemy.x + 'px'
-       
+
+        var enemyRect = e.getBoundingClientRect()
+
+        // Track when the enemy enters the visible game container
+        if(!hasEnteredScreen){
+            if(enemyRect.right > containerRect.left &&
+               enemyRect.left  < containerRect.right){
+                hasEnteredScreen = true;
+            }
+        }
+
+        // --- Off-screen despawn: only after the enemy has entered the screen ---
+        if(hasEnteredScreen && (
+            enemyRect.right < containerRect.left ||
+            enemyRect.left  > containerRect.right
+        )){
+            clearInterval(enemyMove)
+            e.remove()
+            return
+        }
+
+        var mcComRect = mainCharBase.getBoundingClientRect();
         var colliding = enemy.colliding(mcComRect,enemyRect) 
         if(colliding && !isImmune){
             isImmune = true
@@ -77,11 +103,7 @@ const moveEnemy = (e,w,ypos) =>{ //e = enemy element, w = spawnBase
                 mainChar.classList.toggle('damaged')
             },3000)
         }
-        setTimeout(()=>{
-            e.remove()
-        },20000)//after 20 sec remove enemy
-        // console.log(gameContainerRect.left + " == " + enemyRect.x)
-    },enemyVelo)
+    },16) // ~60fps tick — fractional values like 0.3 get clamped by the browser anyway
 }
 
 
